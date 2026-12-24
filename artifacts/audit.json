@@ -1,0 +1,80 @@
+{
+  "hours": 9357,
+  "padding_rows": 114,
+  "first": "2004-03-10 18:00:00",
+  "last": "2005-04-04 14:00:00",
+  "sentinel_counts": {
+    "CO(GT)": 1683,
+    "PT08.S1(CO)": 366,
+    "NMHC(GT)": 8443,
+    "C6H6(GT)": 366,
+    "PT08.S2(NMHC)": 366,
+    "NOx(GT)": 1639,
+    "PT08.S3(NOx)": 366,
+    "NO2(GT)": 1642,
+    "PT08.S4(NO2)": 366,
+    "PT08.S5(O3)": 366,
+    "T": 366,
+    "RH": 366,
+    "AH": 366
+  },
+  "min_after_translation": {
+    "CO(GT)": 0.1,
+    "PT08.S1(CO)": 647.0,
+    "NMHC(GT)": 7.0,
+    "C6H6(GT)": 0.1,
+    "PT08.S2(NMHC)": 383.0,
+    "NOx(GT)": 2.0,
+    "PT08.S3(NOx)": 322.0,
+    "NO2(GT)": 2.0,
+    "PT08.S4(NO2)": 551.0,
+    "PT08.S5(O3)": 221.0,
+    "T": -1.9,
+    "RH": 9.2,
+    "AH": 0.1847
+  },
+  "max_after_translation": {
+    "CO(GT)": 11.9,
+    "PT08.S1(CO)": 2040.0,
+    "NMHC(GT)": 1189.0,
+    "C6H6(GT)": 63.7,
+    "PT08.S2(NMHC)": 2214.0,
+    "NOx(GT)": 1479.0,
+    "PT08.S3(NOx)": 2683.0,
+    "NO2(GT)": 340.0,
+    "PT08.S4(NO2)": 2775.0,
+    "PT08.S5(O3)": 2523.0,
+    "T": 44.6,
+    "RH": 88.7,
+    "AH": 2.231
+  },
+  "url": "https://archive.ics.uci.edu/static/public/360/air+quality.zip",
+  "archive_sha256": "d4a64013fb385288a8a48d9d193ca7079b2e1bbddf6f8d458feb8c08ab2b8a2a",
+  "csv_sha256": "13277ae5d8581e80b7be09d47c7d3d06fe9b8e957078f2cf6e859f955e62f996",
+  "splits": {
+    "train": {
+      "first": "2004-03-10 18:00:00",
+      "last": "2004-10-31 23:00:00",
+      "hours": 5646,
+      "labeled": 4207,
+      "sensor_gap": 148,
+      "labeled_gap": 115
+    },
+    "validation": {
+      "first": "2004-11-01 00:00:00",
+      "last": "2004-12-31 23:00:00",
+      "hours": 1464,
+      "labeled": 1319,
+      "sensor_gap": 80,
+      "labeled_gap": 79
+    },
+    "test": {
+      "first": "2005-01-01 00:00:00",
+      "last": "2005-04-04 14:00:00",
+      "hours": 2247,
+      "labeled": 2148,
+      "sensor_gap": 138,
+      "labeled_gap": 136
+    }
+  }
+}

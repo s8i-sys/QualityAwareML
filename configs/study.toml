@@ -1,0 +1,41 @@
+[source]
+url = "https://archive.ics.uci.edu/static/public/360/air+quality.zip"
+sha256 = "d4a64013fb385288a8a48d9d193ca7079b2e1bbddf6f8d458feb8c08ab2b8a2a"
+csv_sha256 = "13277ae5d8581e80b7be09d47c7d3d06fe9b8e957078f2cf6e859f955e62f996"
+archive = "data/raw/air+quality.zip"
+rows = 9357
+first = "2004-03-10 18:00"
+last = "2005-04-04 14:00"
+
+[split]
+validation_start = "2004-11-01"
+test_start = "2005-01-01"
+
+[model]
+ridge_alpha = 10.0
+carry_hours = 3
+outage_flag_hours = 3
+augmentation_seed = 8056
+augmentation_copies = 12
+augmentation_dropout = 0.20
+augmentation_offset_iqr = 0.50
+
+[experiment]
+seeds = [11, 23, 37, 41, 53, 67, 71, 83, 97, 109]
+scenarios = ["dropout", "outage", "drift", "mixed"]
+output = "artifacts"
+
+[levels.low]
+dropout = 0.10
+outage_hours = 6
+drift_iqr = 0.25
+
+[levels.medium]
+dropout = 0.25
+outage_hours = 24
+drift_iqr = 0.75
+
+[levels.high]
+dropout = 0.50
+outage_hours = 72
+drift_iqr = 1.50

@@ -1,0 +1,36 @@
+{
+  "config_sha256": "60daffc901f34bf45b3bef79f0a289ea760971db24dacc394174f69aaae7df63",
+  "platform": "Linux-7.3.10-6-omarchy-x86_64-with-glibc2.44",
+  "python": "3.12.14 (main, Sep  1 2026, 14:16:52) [Clang 22.1.3 ]",
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.8.0",
+    "matplotlib": "3.11.2",
+    "threadpoolctl": "3.8.0"
+  },
+  "threads": 1,
+  "experiment_seconds": 0.9150574599989341,
+  "pipeline_seconds": 1.5334289290003653,
+  "fit_ms": {
+    "median": 3.0741890004719608,
+    "carry": 2.5353089986310806,
+    "augmented": 21.79561099910643
+  },
+  "high_co_threshold": 3.8,
+  "outage_flag_hours": 3,
+  "train_median": {
+    "PT08.S1(CO)": 1058.0,
+    "PT08.S2(NMHC)": 933.0,
+    "PT08.S3(NOx)": 832.0,
+    "PT08.S4(NO2)": 1580.0,
+    "PT08.S5(O3)": 926.5
+  },
+  "train_iqr": {
+    "PT08.S1(CO)": 281.75,
+    "PT08.S2(NMHC)": 356.75,
+    "PT08.S3(NOx)": 293.0,
+    "PT08.S4(NO2)": 340.5,
+    "PT08.S5(O3)": 480.75
+  }
+}

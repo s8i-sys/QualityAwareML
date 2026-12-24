@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Sync locked environment
+        run: uv sync --locked
+      - name: Lint with ruff
+        run: uv run --locked ruff check src tests
+      - name: Run unit, leakage, causality, and integration tests
+        run: uv run --locked pytest -q
+      - name: Run full reproducible pipeline
+        run: uv run --locked qualityawareml --config configs/study.toml

@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QualityAwareML — Sensor Reliability &amp; Cleaning Inspector</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --border: #dce4e9;
+    --ink: #1e2c3a;
+    --muted: #5a6d7e;
+    --median: #556681;
+    --carry: #ca591c;
+    --augmented: #00796e;
+    --actual: #111827;
+    --good: #00796e;
+    --bad: #b43424;
+    --gap-soft: rgba(202, 89, 28, 0.12);
+    --gap-full: rgba(180, 52, 36, 0.22);
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(24, 39, 58, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 24px;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; }
+  .header-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.8rem; }
+  .pill {
+    background: #eef3f7;
+    border: 1px solid var(--border);
+    color: #314559;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  main { padding: 18px 24px 48px; }
+  .controls {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 20px;
+    align-items: flex-end;
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+  }
+  .ctrl { display: flex; flex-direction: column; gap: 5px; min-width: 155px; }
+  .ctrl label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  select, button {
+    font: inherit;
+    font-size: 0.88rem;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid #c5d1db;
+    border-radius: 7px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  select:disabled { opacity: 0.55; cursor: not-allowed; background: #f2f5f8; }
+  .seg { display: inline-flex; border: 1px solid #c5d1db; border-radius: 7px; overflow: hidden; }
+  .seg button {
+    border: 0;
+    border-radius: 0;
+    border-right: 1px solid #c5d1db;
+    padding: 6px 11px;
+    background: #fff;
+    color: var(--muted);
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button.active { background: var(--ink); color: #fff; font-weight: 600; }
+  .param-note {
+    margin-left: auto;
+    font-size: 0.84rem;
+    color: var(--muted);
+    background: #f3f7fa;
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: 7px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 960px) {
+    .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    .param-note { margin-left: 0; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .method-tag { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.96rem; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .delta-badge {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #eef3f7;
+    color: var(--muted);
+  }
+  .delta-badge.good { background: #e3f4f1; color: var(--good); }
+  .delta-badge.bad { background: #fdecea; color: var(--bad); }
+  .kpi-value { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; }
+  .kpi-sd { font-size: 0.92rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .kpi-meta {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #edf2f5;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .kpi-meta strong { display: block; color: var(--ink); font-size: 0.88rem; }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .section-head h2 { margin: 0; font-size: 1.04rem; }
+  .hint { font-size: 0.82rem; color: var(--muted); }
+  svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.82rem; color: var(--muted); }
+  .legend label, .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend input { margin: 0; accent-color: var(--ink); }
+  .readout {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 14px;
+    background: #f5f8fa;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 10px;
+    font-size: 0.82rem;
+  }
+  @media (max-width: 720px) {
+    .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .readout span { color: var(--muted); display: block; font-size: 0.74rem; }
+  .readout strong { color: var(--ink); font-size: 0.9rem; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .tabs button { background: transparent; border: 1px solid transparent; color: var(--muted); font-weight: 600; }
+  .tabs button.active { background: #eef3f7; border-color: var(--border); color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #edf2f5; }
+  th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8fafc; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty-note {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--muted);
+    background: #f9fbfc;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  .rel-banner {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid #b43424;
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+  }
+  .rel-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px 14px;
+    margin-top: 10px;
+  }
+  .rel-stat {
+    background: #f6f8fa;
+    border: 1px solid #e6edf2;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .rel-stat strong {
+    display: block;
+    color: var(--ink);
+    font-size: 0.96rem;
+    margin-top: 2px;
+  }
+  .flag-pill {
+    display: inline-block;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fdecea;
+    color: #b43424;
+  }
+  .ok-pill {
+    display: inline-block;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #e3f4f1;
+    color: #00796e;
+  }
+  .table-wrap { overflow-x: auto; }
+  footer {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 24px 28px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap header-row">
+    <div>
+      <h1>QualityAwareML — Sensor Reliability &amp; Cleaning Inspector</h1>
+      <div class="subtitle">Same-hour CO(GT) estimation from 5 metal-oxide chemical sensors (PT08.S1–S5) + diurnal clock · Preprocessing fit on training split only</div>
+    </div>
+    <div class="pill-row" id="header-pills"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="controls" aria-label="Experiment filters">
+    <div class="ctrl">
+      <label for="scenario-select">Stress Scenario</label>
+      <select id="scenario-select"></select>
+    </div>
+    <div class="ctrl">
+      <label>Severity Level</label>
+      <div class="seg" id="level-buttons"></div>
+    </div>
+    <div class="ctrl">
+      <label for="subset-select">Evaluation Slice</label>
+      <select id="subset-select"></select>
+    </div>
+    <div class="ctrl">
+      <label>Primary Metric</label>
+      <div class="seg" id="metric-buttons">
+        <button type="button" data-metric="mae" class="active">MAE</button>
+        <button type="button" data-metric="rmse">RMSE</button>
+      </div>
+    </div>
+    <div class="ctrl">
+      <label>Outage Flag (&gt;3h)</label>
+      <div class="seg" id="flag-buttons">
+        <button type="button" data-flag="off" class="active">Full (100%)</button>
+        <button type="button" data-flag="on">Selective</button>
+      </div>
+    </div>
+    <div class="param-note" id="param-note"></div>
+  </section>
+
+  <section class="grid-3" id="kpi-cards" aria-label="Model summary metrics"></section>
+
+  <section class="rel-banner" id="reliability-panel" aria-label="Outage-aware reliability flag summary"></section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="section-head">
+        <h2 id="curve-title">Severity progression</h2>
+        <div class="hint" id="curve-hint">Error bars = ±1 sample SD across 10 seeds</div>
+      </div>
+      <div id="curve-chart"></div>
+    </div>
+    <div class="card">
+      <div class="section-head">
+        <h2 id="uncertainty-title">Per-seed uncertainty</h2>
+        <div class="hint" id="uncertainty-hint">Each dot is one paired corruption seed</div>
+      </div>
+      <div id="uncertainty-chart"></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom: 18px;">
+    <div class="section-head">
+      <div>
+        <h2>Hourly Trace Inspector — Corruption, Cleaning &amp; Predictions</h2>
+        <div class="hint" id="trace-subtitle">Move mouse or tap across the timeline to inspect any hour (seed 11 for simulated stresses)</div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+        <div class="seg" id="window-buttons">
+          <button type="button" data-win="0" class="active">First test week (Jan 1–8)</button>
+          <button type="button" data-win="1">Last test week (Mar 28–Apr 4)</button>
+        </div>
+      </div>
+    </div>
+    <div class="legend" id="trace-legend" style="margin-bottom: 10px;">
+      <label><input type="checkbox" data-series="co" checked> <span class="dot" style="background:var(--actual)"></span> Actual CO(GT)</label>
+      <label><input type="checkbox" data-series="median" checked> <span class="dot" style="background:var(--median)"></span> Median baseline</label>
+      <label><input type="checkbox" data-series="carry" checked> <span class="dot" style="background:var(--carry)"></span> Carry + flags</label>
+      <label><input type="checkbox" data-series="augmented" checked> <span class="dot" style="background:var(--augmented)"></span> Augmented</label>
+      <span><span style="display:inline-block;width:12px;height:12px;background:var(--gap-soft);border:1px solid #d99f7f;border-radius:2px;"></span> Partial gap (1–4 ch)</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:var(--gap-full);border:1px solid #c97a70;border-radius:2px;"></span> All 5 missing (≤3h)</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#b43424;border-radius:2px;"></span> Flagged (&gt;3h all-5 outage)</span>
+    </div>
+    <div id="trace-sensor-chart"></div>
+    <div id="trace-pred-chart" style="margin-top: 6px;"></div>
+    <div class="readout" id="trace-readout"></div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" id="detail-tabs">
+      <button type="button" data-tab="slices" class="active">All Slices (Current Stress)</button>
+      <button type="button" data-tab="reliability">Reliability Flag Tradeoff (All Stress)</button>
+      <button type="button" data-tab="worst">Worst Observed Test Hours</button>
+      <button type="button" data-tab="audit">Splits &amp; Runtime Audit</button>
+    </div>
+    <div class="table-wrap" id="detail-panel"></div>
+  </section>
+</main>
+
+<footer>
+  Data source: UCI Air Quality Dataset (De Vito et al., 2008; research use only). All metrics computed from saved experiment artifacts; zero external network calls required.
+</footer>
+
+<script>
+const DATA = __STUDY_DATA__;
+
+const METHODS = [
+  { id: "median", label: "Median baseline", short: "Median", color: "#556681" },
+  { id: "carry", label: "Carry + missing flags", short: "Carry + flags", color: "#ca591c" },
+  { id: "augmented", label: "Augmented + carry + flags", short: "Augmented", color: "#00796e" },
+];
+
+const SUBSET_LABELS = {
+  all: "All labeled hours",
+  intact: "Intact hours (0 missing sensors)",
+  native_gap: "Native sensor outages",
+  added_gap: "Simulated added gaps",
+  all_channels_missing: "All 5 channels missing",
+  high_co: "High CO hours (≥ train P90)",
+  last_third: "Final third of test (Mar–Apr)",
+};
+
+const state = {
+  scenario: "mixed",
+  level: "high",
+  subset: "all",
+  metric: "mae",
+  applyFlag: false,
+  windowIndex: 0,
+  hoverIndex: 48,
+  tab: "slices",
+  visible: { co: true, median: true, carry: true, augmented: true },
+};
+
+const fmt = (v, d = 3) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(d);
+const fmtDelta = (v, sd) => {
+  if (v === null || v === undefined || Number.isNaN(v)) return "baseline";
+  const sign = v > 0 ? "+" : "";
+  return sd !== null && sd !== undefined && !Number.isNaN(sd)
+    ? `${sign}${Number(v).toFixed(3)} ± ${Number(sd).toFixed(3)}`
+    : `${sign}${Number(v).toFixed(3)}`;
+};
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const child of children) {
+    if (typeof child === "string") node.appendChild(document.createTextNode(child));
+    else if (child) node.appendChild(child);
+  }
+  return node;
+}
+
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+
+function initControls() {
+  const pills = document.getElementById("header-pills");
+  const sp = DATA.splits || {};
+  const test = DATA.test || {};
+  const items = [
+    sp.train ? `Train: ${sp.train.labeled.toLocaleString()} labeled hrs` : null,
+    sp.validation ? `Val: ${sp.validation.labeled.toLocaleString()} labeled hrs` : null,
+    test.labeled ? `Test: ${test.labeled.toLocaleString()} labeled hrs (${test.labeled_gap} native gap hrs)` : null,
+    `Seeds: ${DATA.seeds.length} paired`,
+    `Carry limit: ${DATA.carry}h`,
+    `Outage flag: >${DATA.flag_hours ?? DATA.carry}h all-5-ch`,
+  ].filter(Boolean);
+  pills.replaceChildren(...items.map(t => el("span", { class: "pill", text: t })));
+
+  const scSel = document.getElementById("scenario-select");
+  const scOpts = [["observed", "Observed (Real test data)"], ...DATA.scenarios.map(s => [s, DATA.titles[s] || s])];
+  scSel.replaceChildren(...scOpts.map(([val, label]) => el("option", { value: val, text: label })));
+  scSel.value = state.scenario;
+  scSel.addEventListener("change", () => {
+    state.scenario = scSel.value;
+    if (state.scenario === "observed") state.level = "none";
+    else if (state.level === "none") state.level = "high";
+    render();
+  });
+
+  const subSel = document.getElementById("subset-select");
+  subSel.replaceChildren(...Object.entries(SUBSET_LABELS).map(([k, lbl]) => el("option", { value: k, text: lbl })));
+  subSel.value = state.subset;
+  subSel.addEventListener("change", () => { state.subset = subSel.value; render(); });
+
+  document.querySelectorAll("#metric-buttons button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.metric = btn.dataset.metric;
+      document.querySelectorAll("#metric-buttons button").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+
+  document.querySelectorAll("#flag-buttons button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.applyFlag = btn.dataset.flag === "on";
+      document.querySelectorAll("#flag-buttons button").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+
+  document.querySelectorAll("#window-buttons button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.windowIndex = Number(btn.dataset.win);
+      document.querySelectorAll("#window-buttons button").forEach(b => b.classList.toggle("active", b === btn));
+      renderTrace();
+    });
+  });
+
+  document.querySelectorAll("#trace-legend input").forEach(cb => {
+    cb.addEventListener("change", () => {
+      state.visible[cb.dataset.series] = cb.checked;
+      renderTrace();
+    });
+  });
+
+  document.querySelectorAll("#detail-tabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.tab = btn.dataset.tab;
+      document.querySelectorAll("#detail-tabs button").forEach(b => b.classList.toggle("active", b === btn));
+      renderDetails();
+    });
+  });
+}
+
+function renderLevelButtons() {
+  const wrap = document.getElementById("level-buttons");
+  const isObs = state.scenario === "observed";
+  const levels = isObs ? [["none", "Real"]] : Object.keys(DATA.levels).map(l => [l, l[0].toUpperCase() + l.slice(1)]);
+  wrap.replaceChildren(...levels.map(([lvl, label]) => {
+    const btn = el("button", {
+      type: "button",
+      class: state.level === lvl ? "active" : "",
+      text: label,
+      onclick: () => { state.level = lvl; render(); },
+    });
+    return btn;
+  }));
+
+  const note = document.getElementById("param-note");
+  if (isObs) {
+    note.textContent = `Real test split (${DATA.test.first.slice(0, 10)} to ${DATA.test.last.slice(0, 10)}) · ${DATA.test.sensor_gap} native sensor-outage hours`;
+  } else {
+    const p = DATA.levels[state.level];
+    const desc = {
+      dropout: `Independent cell dropout = ${(p.dropout * 100).toFixed(0)}% across 5 channels`,
+      outage: `Weekly all-channel outage = ${p.outage_hours}h per 168h week`,
+      drift: `Linear sensor ramp up to ±${p.drift_iqr.toFixed(2)} train IQR (random sign per sensor)`,
+      mixed: `Dropout ${(p.dropout * 100).toFixed(0)}% + linear drift ±${p.drift_iqr.toFixed(2)} train IQR`,
+    }[state.scenario];
+    note.textContent = desc;
+  }
+}
+
+function getSummaryRow(scenario, level, subset, method) {
+  return DATA.summary.find(r => r.scenario === scenario && r.level === level && r.subset === subset && r.method === method);
+}
+
+function getReliabilityRow(scenario, level, method) {
+  return (DATA.reliability || []).find(r => r.scenario === scenario && r.level === level && r.method === method);
+}
+
+function renderKPIs() {
+  const wrap = document.getElementById("kpi-cards");
+  const mKey = state.metric;
+  const sdKey = mKey + "_sd";
+  const dKey = mKey + "_delta";
+  const dSdKey = mKey + "_delta_sd";
+  const fitMs = (DATA.details && DATA.details.fit_ms) || {};
+  const useSelective = state.applyFlag && state.subset === "all";
+
+  const cards = METHODS.map(m => {
+    if (useSelective) {
+      const r = getReliabilityRow(state.scenario, state.level, m.id);
+      if (r) {
+        const val = r[mKey + "_selective"];
+        const sd = r[mKey + "_selective_sd"];
+        const chg = r[mKey + "_change"];
+        const chgSd = r[mKey + "_change_sd"];
+        let badgeClass = "delta-badge";
+        if (chg < -0.002) badgeClass += " good";
+        else if (chg > 0.002) badgeClass += " bad";
+        const valBlock = el("div", { class: "kpi-value" }, [
+          fmt(val, 3),
+          el("span", { class: "kpi-sd", text: sd !== null ? `± ${fmt(sd, 3)} mg/m³` : "mg/m³ (selective)" }),
+        ]);
+        const meta = el("div", { class: "kpi-meta" }, [
+          el("div", {}, [el("span", { text: "Coverage / Flagged" }), el("strong", { text: `${(r.coverage * 100).toFixed(1)}% (${Math.round(r.n_flagged)}h)` })]),
+          el("div", {}, [el("span", { text: "Flagged-only err" }), el("strong", { text: fmt(r[mKey + "_flagged"], 3) })]),
+          el("div", {}, [el("span", { text: "Missed high-CO" }), el("strong", { text: `${r.high_co_missed.toFixed(1)}/${Math.round(r.high_co_total)} (${(r.high_co_missed_rate * 100).toFixed(1)}%)` })]),
+        ]);
+        return el("div", { class: "card" }, [
+          el("div", { class: "kpi-top" }, [
+            el("div", { class: "method-tag" }, [
+              el("span", { class: "dot", style: `background:${m.color}` }),
+              m.label,
+            ]),
+            el("span", { class: badgeClass, text: `vs full: ${fmtDelta(chg, chgSd)}` }),
+          ]),
+          valBlock,
+          meta,
+        ]);
+      }
+    }
+
+    const row = getSummaryRow(state.scenario, state.level, state.subset, m.id);
+    if (!row) {
+      return el("div", { class: "card" }, [
+        el("div", { class: "kpi-top" }, [
+          el("div", { class: "method-tag" }, [
+            el("span", { class: "dot", style: `background:${m.color}` }),
+            m.label,
+          ]),
+        ]),
+        el("div", { class: "empty-note", text: "No observations in this slice for the selected stress." }),
+      ]);
+    }
+    const deltaVal = row[dKey];
+    let badgeClass = "delta-badge";
+    let badgeText = "Baseline";
+    if (m.id !== "median") {
+      badgeText = `Δ ${fmtDelta(deltaVal, row[dSdKey])}`;
+      if (deltaVal < -0.002) badgeClass += " good";
+      else if (deltaVal > 0.002) badgeClass += " bad";
+    }
+    const valBlock = el("div", { class: "kpi-value" }, [
+      fmt(row[mKey], 3),
+      el("span", { class: "kpi-sd", text: row[sdKey] !== null ? `± ${fmt(row[sdKey], 3)} mg/m³` : "mg/m³ (1 run)" }),
+    ]);
+    const meta = el("div", { class: "kpi-meta" }, [
+      el("div", {}, [el("span", { text: "Bias / P95 err" }), el("strong", { text: `${fmt(row.bias, 2)} / ${fmt(row.p95_abs, 2)}` })]),
+      el("div", {}, [el("span", { text: "Evaluated hrs" }), el("strong", { text: row.n_min === row.n_max ? `${row.n_min}` : `${row.n_min}–${row.n_max}` })]),
+      el("div", {}, [el("span", { text: "Fit / Pred (ms)" }), el("strong", { text: `${fmt(fitMs[m.id], 1)} / ${fmt(row.predict_ms, 2)}` })]),
+    ]);
+    return el("div", { class: "card" }, [
+      el("div", { class: "kpi-top" }, [
+        el("div", { class: "method-tag" }, [
+          el("span", { class: "dot", style: `background:${m.color}` }),
+          m.label,
+        ]),
+        el("span", { class: badgeClass, text: badgeText }),
+      ]),
+      valBlock,
+      meta,
+    ]);
+  });
+  wrap.replaceChildren(...cards);
+}
+
+function renderReliabilityPanel() {
+  const host = document.getElementById("reliability-panel");
+  const aug = getReliabilityRow(state.scenario, state.level, "augmented");
+  const med = getReliabilityRow(state.scenario, state.level, "median");
+  const car = getReliabilityRow(state.scenario, state.level, "carry");
+  if (!aug || !med || !car) {
+    host.replaceChildren(el("div", { class: "hint", text: "Outage reliability summary unavailable for this selection." }));
+    return;
+  }
+  const fh = DATA.flag_hours ?? DATA.carry;
+  const header = el("div", { class: "section-head", style: "margin-bottom:4px;" }, [
+    el("div", {}, [
+      el("h2", { text: `Outage-Aware Reliability Flag (all 5 sensors unavailable > ${fh}h) — Exploratory Tradeoff` }),
+      el("div", { class: "hint", text: "Evaluated on existing test split without retuning. Toggle 'Outage Flag (>3h)' above to mask flagged hours in KPI cards and hourly trace." }),
+    ]),
+    el("span", { class: state.applyFlag ? "flag-pill" : "ok-pill", text: state.applyFlag ? "Selective mode active" : "Showing before → after comparison" }),
+  ]);
+  const grid = el("div", { class: "rel-grid" }, [
+    el("div", { class: "rel-stat" }, [
+      el("span", { text: "Prediction Coverage" }),
+      el("strong", { text: `${(aug.coverage * 100).toFixed(1)}% (${Math.round(aug.n_kept)} / ${Math.round(aug.n_total)} hrs)` }),
+    ]),
+    el("div", { class: "rel-stat" }, [
+      el("span", { text: "Flagged Hours (Abstained)" }),
+      el("strong", { text: `${aug.n_flagged.toFixed(1)} hrs (${(aug.flagged_rate * 100).toFixed(1)}%)` }),
+    ]),
+    el("div", { class: "rel-stat" }, [
+      el("span", { text: "Missed High-CO (≥3.8 mg/m³)" }),
+      el("strong", { text: `${aug.high_co_missed.toFixed(1)} / ${Math.round(aug.high_co_total)} (${(aug.high_co_missed_rate * 100).toFixed(1)}%)` }),
+    ]),
+    el("div", { class: "rel-stat" }, [
+      el("span", { text: `Median ${state.metric.toUpperCase()} (Before → Selective)` }),
+      el("strong", { text: `${fmt(med[state.metric + "_before"])} → ${fmt(med[state.metric + "_selective"])} (${med[state.metric + "_change"] >= 0 ? "+" : ""}${fmt(med[state.metric + "_change"])})` }),
+    ]),
+    el("div", { class: "rel-stat" }, [
+      el("span", { text: `Carry ${state.metric.toUpperCase()} (Before → Selective)` }),
+      el("strong", { text: `${fmt(car[state.metric + "_before"])} → ${fmt(car[state.metric + "_selective"])} (${car[state.metric + "_change"] >= 0 ? "+" : ""}${fmt(car[state.metric + "_change"])})` }),
+    ]),
+    el("div", { class: "rel-stat" }, [
+      el("span", { text: `Augmented ${state.metric.toUpperCase()} (Before → Selective)` }),
+      el("strong", { text: `${fmt(aug[state.metric + "_before"])} → ${fmt(aug[state.metric + "_selective"])} (${aug[state.metric + "_change"] >= 0 ? "+" : ""}${fmt(aug[state.metric + "_change"])})` }),
+    ]),
+  ]);
+  host.replaceChildren(header, grid);
+}
+
+function renderCurveChart() {
+  const host = document.getElementById("curve-chart");
+  const title = document.getElementById("curve-title");
+  const hint = document.getElementById("curve-hint");
+  const sc = state.scenario === "observed" ? "mixed" : state.scenario;
+  const useSelective = state.applyFlag && state.subset === "all";
+  title.textContent = `${useSelective ? "Selective " : ""}${state.metric.toUpperCase()} across severity · ${DATA.titles[sc] || sc} (${SUBSET_LABELS[state.subset]})`;
+  hint.textContent = useSelective
+    ? "Solid = selective (>3h outage flagged); faint dashed = full 100% coverage · bars = ±1 SD"
+    : (state.scenario === "observed"
+      ? "Showing Dropout + drift progression from Real baseline; select a stress above to switch"
+      : "Points = mean across 10 seeds; bars = ±1 sample SD");
+
+  const levels = ["none", ...Object.keys(DATA.levels)];
+  const xLabels = ["Real", ...Object.keys(DATA.levels).map(l => l[0].toUpperCase() + l.slice(1))];
+  const series = METHODS.map(m => ({
+    ...m,
+    pts: levels.map((lvl, idx) => {
+      const scKey = lvl === "none" ? "observed" : sc;
+      if (useSelective) {
+        const rr = getReliabilityRow(scKey, lvl, m.id);
+        return rr ? {
+          idx, lvl,
+          val: rr[state.metric + "_selective"],
+          sd: rr[state.metric + "_selective_sd"] || 0,
+          fullVal: rr[state.metric + "_before"],
+          cov: rr.coverage,
+        } : null;
+      }
+      const r = getSummaryRow(scKey, lvl, state.subset, m.id);
+      return r ? { idx, val: r[state.metric], sd: r[state.metric + "_sd"] || 0, lvl } : null;
+    }).filter(Boolean),
+  }));
+
+  const allVals = series.flatMap(s => s.pts.flatMap(p => [
+    p.val + p.sd, Math.max(0, p.val - p.sd),
+    ...(p.fullVal !== undefined ? [p.fullVal] : []),
+  ]));
+  if (!allVals.length) {
+    host.replaceChildren(el("div", { class: "empty-note", text: "No data points available for this slice across severity levels." }));
+    return;
+  }
+
+  const W = 580, H = 265, pad = { l: 52, r: 22, t: 18, b: 36 };
+  const yMax = Math.max(...allVals) * 1.12;
+  const xPos = idx => pad.l + (idx / (levels.length - 1)) * (W - pad.l - pad.r);
+  const yPos = v => H - pad.b - (v / yMax) * (H - pad.t - pad.b);
+
+  const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}` });
+  for (let i = 0; i <= 4; i++) {
+    const v = (yMax * i) / 4;
+    const y = yPos(v);
+    svg.appendChild(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: "#e5ecf0", "stroke-width": 1 }));
+    const t = svgEl("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", fill: "#5a6d7e", "font-size": 11 });
+    t.textContent = v.toFixed(2);
+    svg.appendChild(t);
+  }
+  xLabels.forEach((lbl, idx) => {
+    const x = xPos(idx);
+    const active = (state.scenario === "observed" && idx === 0) || (state.scenario === sc && levels[idx] === state.level);
+    if (active) {
+      svg.appendChild(svgEl("rect", {
+        x: x - 28, y: pad.t, width: 56, height: H - pad.t - pad.b,
+        fill: "rgba(30, 44, 58, 0.05)", rx: 6,
+      }));
+    }
+    const t = svgEl("text", {
+      x, y: H - 12, "text-anchor": "middle",
+      fill: active ? "#1e2c3a" : "#5a6d7e", "font-size": 11.5, "font-weight": active ? "700" : "500",
+    });
+    t.textContent = lbl;
+    svg.appendChild(t);
+  });
+
+  series.forEach((s, j) => {
+    const dx = (j - 1) * 7;
+    if (useSelective && s.pts.length > 1) {
+      const dFull = s.pts.map((p, i) => `${i === 0 ? "M" : "L"}${(xPos(p.idx) + dx).toFixed(1)},${yPos(p.fullVal).toFixed(1)}`).join(" ");
+      svg.appendChild(svgEl("path", { d: dFull, fill: "none", stroke: s.color, "stroke-width": 1.3, "stroke-dasharray": "4,3", opacity: 0.45 }));
+    }
+    if (s.pts.length > 1) {
+      const d = s.pts.map((p, i) => `${i === 0 ? "M" : "L"}${(xPos(p.idx) + dx).toFixed(1)},${yPos(p.val).toFixed(1)}`).join(" ");
+      svg.appendChild(svgEl("path", { d, fill: "none", stroke: s.color, "stroke-width": 2.2 }));
+    }
+    s.pts.forEach(p => {
+      const cx = xPos(p.idx) + dx;
+      const cy = yPos(p.val);
+      if (p.sd > 0) {
+        const y1 = yPos(p.val + p.sd), y2 = yPos(Math.max(0, p.val - p.sd));
+        svg.appendChild(svgEl("line", { x1: cx, x2: cx, y1, y2, stroke: s.color, "stroke-width": 1.4, opacity: 0.75 }));
+        svg.appendChild(svgEl("line", { x1: cx - 3.5, x2: cx + 3.5, y1, y2: y1, stroke: s.color, "stroke-width": 1.4 }));
+        svg.appendChild(svgEl("line", { x1: cx - 3.5, x2: cx + 3.5, y1: y2, y2: y2, stroke: s.color, "stroke-width": 1.4 }));
+      }
+      const c = svgEl("circle", { cx, cy, r: 4.2, fill: s.color, stroke: "#fff", "stroke-width": 1.2 });
+      const titleEl = svgEl("title");
+      titleEl.textContent = useSelective
+        ? `${s.short} (${xLabels[p.idx]}): selective ${p.val.toFixed(3)} ± ${p.sd.toFixed(3)} (full ${p.fullVal.toFixed(3)}, cov ${(p.cov * 100).toFixed(1)}%)`
+        : `${s.short} (${xLabels[p.idx]}): ${p.val.toFixed(3)} ± ${p.sd.toFixed(3)} mg/m³`;
+      c.appendChild(titleEl);
+      svg.appendChild(c);
+    });
+  });
+
+  const yLbl = svgEl("text", { x: 14, y: H / 2, transform: `rotate(-90 14 ${H / 2})`, "text-anchor": "middle", fill: "#5a6d7e", "font-size": 11 });
+  yLbl.textContent = `${state.metric.toUpperCase()} (mg/m³)`;
+  svg.appendChild(yLbl);
+  host.replaceChildren(svg);
+}
+
+function renderUncertaintyChart() {
+  const host = document.getElementById("uncertainty-chart");
+  const title = document.getElementById("uncertainty-title");
+  const hint = document.getElementById("uncertainty-hint");
+  const W = 580, H = 265, pad = { l: 52, r: 22, t: 18, b: 36 };
+
+  if (state.scenario === "observed") {
+    title.textContent = `Monthly ${state.metric.toUpperCase()} trajectory (Validation + Test)`;
+    hint.textContent = "Real seasonal/sensor drift across Nov 2004 – Apr 2005";
+    const months = [...new Set(DATA.monthly.map(r => r.month))];
+    if (!months.length) {
+      host.replaceChildren(el("div", { class: "empty-note", text: "Monthly trajectory unavailable." }));
+      return;
+    }
+    const vals = DATA.monthly.map(r => r[state.metric]);
+    const yMax = Math.max(...vals) * 1.12;
+    const xPos = i => pad.l + (i / Math.max(1, months.length - 1)) * (W - pad.l - pad.r);
+    const yPos = v => H - pad.b - (v / yMax) * (H - pad.t - pad.b);
+    const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}` });
+    for (let i = 0; i <= 4; i++) {
+      const v = (yMax * i) / 4;
+      const y = yPos(v);
+      svg.appendChild(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: "#e5ecf0" }));
+      const t = svgEl("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", fill: "#5a6d7e", "font-size": 11 });
+      t.textContent = v.toFixed(2);
+      svg.appendChild(t);
+    }
+    const testIdx = months.indexOf("2005-01");
+    if (testIdx > 0) {
+      const sx = (xPos(testIdx - 1) + xPos(testIdx)) / 2;
+      svg.appendChild(svgEl("line", { x1: sx, x2: sx, y1: pad.t, y2: H - pad.b, stroke: "#314559", "stroke-dasharray": "4,3" }));
+      const st = svgEl("text", { x: sx + 5, y: pad.t + 11, fill: "#314559", "font-size": 10.5 });
+      st.textContent = "Test start";
+      svg.appendChild(st);
+    }
+    months.forEach((m, i) => {
+      const t = svgEl("text", { x: xPos(i), y: H - 12, "text-anchor": "middle", fill: "#5a6d7e", "font-size": 11 });
+      t.textContent = m;
+      svg.appendChild(t);
+    });
+    METHODS.forEach(m => {
+      const pts = months.map((mo, i) => {
+        const r = DATA.monthly.find(x => x.month === mo && x.method === m.id);
+        return r ? { i, val: r[state.metric], mo, n: r.n } : null;
+      }).filter(Boolean);
+      const d = pts.map((p, k) => `${k === 0 ? "M" : "L"}${xPos(p.i).toFixed(1)},${yPos(p.val).toFixed(1)}`).join(" ");
+      svg.appendChild(svgEl("path", { d, fill: "none", stroke: m.color, "stroke-width": 2.2 }));
+      pts.forEach(p => {
+        const c = svgEl("circle", { cx: xPos(p.i), cy: yPos(p.val), r: 4, fill: m.color, stroke: "#fff", "stroke-width": 1.2 });
+        const ti = svgEl("title");
+        ti.textContent = `${m.short} · ${p.mo}: ${p.val.toFixed(3)} mg/m³ (n=${p.n})`;
+        c.appendChild(ti);
+        svg.appendChild(c);
+      });
+    });
+    host.replaceChildren(svg);
+    return;
+  }
+
+  const useSelective = state.applyFlag && (DATA.reliability_runs || []).length > 0;
+  const valKey = useSelective ? (state.metric + "_selective") : state.metric;
+  const biasKey = useSelective ? "bias_selective" : "bias";
+  title.textContent = `Per-seed ${useSelective ? "selective " : ""}${state.metric.toUpperCase()} across 10 seeds · ${DATA.titles[state.scenario]} (${state.level})`;
+  hint.textContent = useSelective
+    ? "Selective (>3h outage flagged) · paired across identical corruption seeds"
+    : "All labeled test hours · paired across identical corruption seeds";
+
+  const srcRuns = useSelective ? DATA.reliability_runs : DATA.runs;
+  const runs = srcRuns.filter(r => r.scenario === state.scenario && r.level === state.level);
+  if (!runs.length) {
+    host.replaceChildren(el("div", { class: "empty-note", text: "No per-seed runs found." }));
+    return;
+  }
+  const seeds = DATA.seeds;
+  const vals = runs.map(r => r[valKey]);
+  const yMin = Math.max(0, Math.min(...vals) * 0.88);
+  const yMax = Math.max(...vals) * 1.08;
+  const xPos = i => pad.l + (i / Math.max(1, seeds.length - 1)) * (W - pad.l - pad.r);
+  const yPos = v => H - pad.b - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * (H - pad.t - pad.b);
+
+  const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}` });
+  for (let i = 0; i <= 4; i++) {
+    const v = yMin + ((yMax - yMin) * i) / 4;
+    const y = yPos(v);
+    svg.appendChild(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: "#e5ecf0" }));
+    const t = svgEl("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", fill: "#5a6d7e", "font-size": 11 });
+    t.textContent = v.toFixed(2);
+    svg.appendChild(t);
+  }
+  seeds.forEach((s, i) => {
+    const x = xPos(i);
+    svg.appendChild(svgEl("line", { x1: x, x2: x, y1: pad.t, y2: H - pad.b, stroke: "#f1f5f7" }));
+    const t = svgEl("text", { x, y: H - 12, "text-anchor": "middle", fill: "#5a6d7e", "font-size": 10.5 });
+    t.textContent = `s${s}`;
+    svg.appendChild(t);
+  });
+
+  METHODS.forEach(m => {
+    const pts = seeds.map((s, i) => {
+      const r = runs.find(x => x.seed === s && x.method === m.id);
+      return r ? { i, s, val: r[valKey], bias: r[biasKey], cov: r.coverage } : null;
+    }).filter(Boolean);
+    const d = pts.map((p, k) => `${k === 0 ? "M" : "L"}${xPos(p.i).toFixed(1)},${yPos(p.val).toFixed(1)}`).join(" ");
+    svg.appendChild(svgEl("path", { d, fill: "none", stroke: m.color, "stroke-width": 1.6, opacity: 0.65 }));
+    pts.forEach(p => {
+      const c = svgEl("circle", { cx: xPos(p.i), cy: yPos(p.val), r: 4.5, fill: m.color, stroke: "#fff", "stroke-width": 1.2 });
+      const ti = svgEl("title");
+      ti.textContent = useSelective
+        ? `${m.short} · seed ${p.s}: selective ${state.metric.toUpperCase()}=${p.val.toFixed(3)}, cov=${(p.cov * 100).toFixed(1)}%, bias=${p.bias.toFixed(3)}`
+        : `${m.short} · seed ${p.s}: ${state.metric.toUpperCase()}=${p.val.toFixed(3)}, bias=${p.bias.toFixed(3)}`;
+      c.appendChild(ti);
+      svg.appendChild(c);
+    });
+  });
+
+  const yLbl = svgEl("text", { x: 14, y: H / 2, transform: `rotate(-90 14 ${H / 2})`, "text-anchor": "middle", fill: "#5a6d7e", "font-size": 11 });
+  yLbl.textContent = `${state.metric.toUpperCase()} (mg/m³)`;
+  svg.appendChild(yLbl);
+  host.replaceChildren(svg);
+}
+
+function lineSegments(arr, xPos, yPos) {
+  let d = "", penDown = false;
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i];
+    if (v === null || v === undefined) { penDown = false; continue; }
+    d += `${penDown ? "L" : "M"}${xPos(i).toFixed(1)},${yPos(v).toFixed(1)}`;
+    penDown = true;
+  }
+  return d;
+}
+
+function renderTrace() {
+  const key = `${state.scenario}/${state.level}`;
+  const windows = DATA.examples[key];
+  const sensorHost = document.getElementById("trace-sensor-chart");
+  const predHost = document.getElementById("trace-pred-chart");
+  const readout = document.getElementById("trace-readout");
+  if (!windows || !windows[state.windowIndex]) {
+    sensorHost.replaceChildren(el("div", { class: "empty-note", text: "No hourly trace available for this condition." }));
+    predHost.replaceChildren();
+    readout.replaceChildren();
+    return;
+  }
+  const ex = windows[state.windowIndex];
+  const N = ex.hours.length;
+  if (state.hoverIndex >= N) state.hoverIndex = Math.floor(N / 2);
+
+  const W = 1220, H1 = 165, H2 = 225, pad = { l: 56, r: 18, t: 18, b: 26 };
+  const xPos = i => pad.l + (i / Math.max(1, N - 1)) * (W - pad.l - pad.r);
+  const stepW = (W - pad.l - pad.r) / Math.max(1, N - 1);
+
+  // Panel 1: Sensor S1 raw vs Carry vs Median
+  const sVals = [...ex.input, ...ex.filled, ...ex.median].filter(v => v !== null);
+  const sMin = Math.min(...sVals) - 40, sMax = Math.max(...sVals) + 40;
+  const sy = v => H1 - pad.b - ((v - sMin) / Math.max(1, sMax - sMin)) * (H1 - pad.t - pad.b);
+
+  const svg1 = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H1}` });
+  const t1 = svgEl("text", { x: pad.l, y: 12, fill: "#314559", "font-size": 11.5, "font-weight": "700" });
+  t1.textContent = "Input cleaning · PT08.S1(CO) sensor response (grey dashed = median fill, orange = carry-forward ≤3h, dark = observed/corrupted input)";
+  svg1.appendChild(t1);
+
+  for (let i = 0; i < N; i++) {
+    const mc = ex.missing_channels ? ex.missing_channels[i] : (ex.input[i] === null ? 1 : 0);
+    const isFlag = ex.flagged ? ex.flagged[i] : false;
+    if (mc > 0) {
+      svg1.appendChild(svgEl("rect", {
+        x: xPos(i) - stepW / 2, y: pad.t, width: Math.max(stepW, 2), height: H1 - pad.t - pad.b,
+        fill: isFlag ? "rgba(180, 52, 36, 0.24)" : (mc >= 5 ? "rgba(180, 52, 36, 0.14)" : "rgba(202, 89, 28, 0.10)"),
+      }));
+    }
+    if (isFlag) {
+      svg1.appendChild(svgEl("rect", {
+        x: xPos(i) - stepW / 2, y: pad.t, width: Math.max(stepW, 2), height: 4, fill: "#b43424",
+      }));
+    }
+  }
+  for (let k = 0; k <= 3; k++) {
+    const v = sMin + ((sMax - sMin) * k) / 3;
+    const y = sy(v);
+    svg1.appendChild(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: "#edf2f5" }));
+    const lbl = svgEl("text", { x: pad.l - 7, y: y + 4, "text-anchor": "end", fill: "#5a6d7e", "font-size": 10.5 });
+    lbl.textContent = Math.round(v);
+    svg1.appendChild(lbl);
+  }
+  svg1.appendChild(svgEl("path", { d: lineSegments(ex.median, xPos, sy), fill: "none", stroke: "#556681", "stroke-width": 1.3, "stroke-dasharray": "4,3" }));
+  svg1.appendChild(svgEl("path", { d: lineSegments(ex.filled, xPos, sy), fill: "none", stroke: "#ca591c", "stroke-width": 1.8 }));
+  svg1.appendChild(svgEl("path", { d: lineSegments(ex.input, xPos, sy), fill: "none", stroke: "#1f2d3d", "stroke-width": 1.6 }));
+  const cursor1 = svgEl("line", { x1: xPos(state.hoverIndex), x2: xPos(state.hoverIndex), y1: pad.t, y2: H1 - pad.b, stroke: "#1e2c3a", "stroke-width": 1.1, "stroke-dasharray": "2,2" });
+  svg1.appendChild(cursor1);
+
+  // Panel 2: Actual CO vs predictions
+  const pVals = [
+    ...(state.visible.co ? ex.co : []),
+    ...(state.visible.median ? ex.predictions.median : []),
+    ...(state.visible.carry ? ex.predictions.carry : []),
+    ...(state.visible.augmented ? ex.predictions.augmented : []),
+  ].filter(v => v !== null);
+  const pMin = Math.min(0, ...pVals), pMax = Math.max(2, ...pVals) * 1.08;
+  const py = v => H2 - pad.b - ((v - pMin) / Math.max(0.5, pMax - pMin)) * (H2 - pad.t - pad.b);
+
+  const svg2 = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H2}` });
+  const t2 = svgEl("text", { x: pad.l, y: 12, fill: "#314559", "font-size": 11.5, "font-weight": "700" });
+  t2.textContent = "Target estimation · Reference CO(GT) vs model predictions (mg/m³)";
+  svg2.appendChild(t2);
+
+  for (let i = 0; i < N; i++) {
+    const mc = ex.missing_channels ? ex.missing_channels[i] : (ex.input[i] === null ? 1 : 0);
+    const isFlag = ex.flagged ? ex.flagged[i] : false;
+    if (mc > 0) {
+      svg2.appendChild(svgEl("rect", {
+        x: xPos(i) - stepW / 2, y: pad.t, width: Math.max(stepW, 2), height: H2 - pad.t - pad.b,
+        fill: isFlag ? "rgba(180, 52, 36, 0.24)" : (mc >= 5 ? "rgba(180, 52, 36, 0.14)" : "rgba(202, 89, 28, 0.10)"),
+      }));
+    }
+    if (isFlag) {
+      svg2.appendChild(svgEl("rect", {
+        x: xPos(i) - stepW / 2, y: pad.t, width: Math.max(stepW, 2), height: 4, fill: "#b43424",
+      }));
+    }
+  }
+  for (let k = 0; k <= 4; k++) {
+    const v = pMin + ((pMax - pMin) * k) / 4;
+    const y = py(v);
+    svg2.appendChild(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: "#edf2f5" }));
+    const lbl = svgEl("text", { x: pad.l - 7, y: y + 4, "text-anchor": "end", fill: "#5a6d7e", "font-size": 10.5 });
+    lbl.textContent = v.toFixed(1);
+    svg2.appendChild(lbl);
+  }
+  for (let i = 0; i < N; i += 24) {
+    const lbl = svgEl("text", { x: xPos(i), y: H2 - 8, "text-anchor": "middle", fill: "#5a6d7e", "font-size": 10.5 });
+    lbl.textContent = ex.hours[i].split(",")[0];
+    svg2.appendChild(lbl);
+  }
+  if (state.visible.co) {
+    svg2.appendChild(svgEl("path", { d: lineSegments(ex.co, xPos, py), fill: "none", stroke: "#111827", "stroke-width": 2.1 }));
+  }
+  METHODS.forEach(m => {
+    if (state.visible[m.id]) {
+      if (state.applyFlag && ex.flagged) {
+        svg2.appendChild(svgEl("path", {
+          d: lineSegments(ex.predictions[m.id], xPos, py),
+          fill: "none", stroke: m.color, "stroke-width": 1.1, "stroke-dasharray": "3,3", opacity: 0.35,
+        }));
+        const masked = ex.predictions[m.id].map((v, idx) => ex.flagged[idx] ? null : v);
+        svg2.appendChild(svgEl("path", { d: lineSegments(masked, xPos, py), fill: "none", stroke: m.color, "stroke-width": 1.9 }));
+      } else {
+        svg2.appendChild(svgEl("path", { d: lineSegments(ex.predictions[m.id], xPos, py), fill: "none", stroke: m.color, "stroke-width": 1.75 }));
+      }
+    }
+  });
+  const cursor2 = svgEl("line", { x1: xPos(state.hoverIndex), x2: xPos(state.hoverIndex), y1: pad.t, y2: H2 - pad.b, stroke: "#1e2c3a", "stroke-width": 1.1, "stroke-dasharray": "2,2" });
+  svg2.appendChild(cursor2);
+
+  function updateHover(idx) {
+    state.hoverIndex = Math.max(0, Math.min(N - 1, idx));
+    const cx = xPos(state.hoverIndex);
+    cursor1.setAttribute("x1", cx); cursor1.setAttribute("x2", cx);
+    cursor2.setAttribute("x1", cx); cursor2.setAttribute("x2", cx);
+    const i = state.hoverIndex;
+    const co = ex.co[i];
+    const mc = ex.missing_channels ? ex.missing_channels[i] : (ex.input[i] === null ? 1 : 0);
+    const streak = ex.outage_streak ? ex.outage_streak[i] : 0;
+    const isFlag = ex.flagged ? ex.flagged[i] : false;
+    const fh = DATA.flag_hours ?? DATA.carry;
+    const errStr = p => (co === null || p === null) ? "" : ` (err ${Math.abs(p - co).toFixed(2)})`;
+    const cells = [
+      ["Hour", ex.hours[i]],
+      ["Missing sensors", `${mc} / 5 channels`],
+      ["Outage flag", isFlag ? `FLAGGED (streak ${streak}h > ${fh}h)` : `OK (streak ${streak}h)`],
+      ["S1 raw / carry / med", `${ex.input[i] ?? "MISSING"} / ${ex.filled[i]} / ${ex.median[i]}`],
+      ["Actual CO(GT)", co === null ? "Missing label" : `${co.toFixed(2)} mg/m³`],
+      ["Median pred", `${ex.predictions.median[i].toFixed(2)}${errStr(ex.predictions.median[i])}`],
+      ["Carry + flags pred", `${ex.predictions.carry[i].toFixed(2)}${errStr(ex.predictions.carry[i])}`],
+      ["Augmented pred", `${ex.predictions.augmented[i].toFixed(2)}${errStr(ex.predictions.augmented[i])}`],
+    ];
+    readout.replaceChildren(...cells.map(([k, v]) => el("div", {}, [el("span", { text: k }), el("strong", { text: v })])));
+  }
+
+  function attachScrub(svg, height) {
+    const overlay = svgEl("rect", {
+      x: pad.l, y: pad.t, width: W - pad.l - pad.r, height: height - pad.t - pad.b,
+      fill: "transparent", style: "cursor:crosshair",
+    });
+    const pick = evt => {
+      const rect = svg.getBoundingClientRect();
+      const xSvg = ((evt.clientX - rect.left) / rect.width) * W;
+      const idx = Math.round(((xSvg - pad.l) / (W - pad.l - pad.r)) * (N - 1));
+      updateHover(idx);
+    };
+    overlay.addEventListener("mousemove", pick);
+    overlay.addEventListener("click", pick);
+    svg.appendChild(overlay);
+  }
+  attachScrub(svg1, H1);
+  attachScrub(svg2, H2);
+
+  sensorHost.replaceChildren(svg1);
+  predHost.replaceChildren(svg2);
+  updateHover(state.hoverIndex);
+}
+
+function renderDetails() {
+  const host = document.getElementById("detail-panel");
+  if (state.tab === "slices") {
+    const rows = DATA.summary.filter(r => r.scenario === state.scenario && r.level === state.level);
+    if (!rows.length) {
+      host.replaceChildren(el("div", { class: "empty-note", text: "No slice summary rows." }));
+      return;
+    }
+    const tbl = el("table");
+    const thead = el("thead", {}, [el("tr", {}, [
+      el("th", { text: "Slice" }),
+      el("th", { text: "Method" }),
+      el("th", { class: "num", text: "Hours (n)" }),
+      el("th", { class: "num", text: "Missing %" }),
+      el("th", { class: "num", text: "MAE ± SD" }),
+      el("th", { class: "num", text: "RMSE ± SD" }),
+      el("th", { class: "num", text: "Bias" }),
+      el("th", { class: "num", text: "P95 Abs" }),
+      el("th", { class: "num", text: "MAE Δ vs Median" }),
+    ])]);
+    const tbody = el("tbody");
+    rows.forEach(r => {
+      const m = METHODS.find(x => x.id === r.method) || { short: r.method, color: "#333" };
+      tbody.appendChild(el("tr", {}, [
+        el("td", { text: SUBSET_LABELS[r.subset] || r.subset }),
+        el("td", {}, [el("span", { class: "dot", style: `background:${m.color};margin-right:6px;` }), m.short]),
+        el("td", { class: "num", text: r.n_min === r.n_max ? `${r.n_min}` : `${r.n_min}–${r.n_max}` }),
+        el("td", { class: "num", text: `${(r.missing_fraction * 100).toFixed(1)}%` }),
+        el("td", { class: "num", text: r.mae_sd !== null ? `${fmt(r.mae)} ± ${fmt(r.mae_sd)}` : fmt(r.mae) }),
+        el("td", { class: "num", text: r.rmse_sd !== null ? `${fmt(r.rmse)} ± ${fmt(r.rmse_sd)}` : fmt(r.rmse) }),
+        el("td", { class: "num", text: fmt(r.bias) }),
+        el("td", { class: "num", text: fmt(r.p95_abs) }),
+        el("td", { class: "num", text: r.method === "median" ? "—" : fmtDelta(r.mae_delta, r.mae_delta_sd) }),
+      ]));
+    });
+    tbl.append(thead, tbody);
+    host.replaceChildren(tbl);
+    return;
+  }
+
+  if (state.tab === "reliability") {
+    const rows = DATA.reliability || [];
+    if (!rows.length) {
+      host.replaceChildren(el("div", { class: "empty-note", text: "No reliability tradeoff rows." }));
+      return;
+    }
+    const tbl = el("table");
+    tbl.appendChild(el("thead", {}, [el("tr", {}, [
+      el("th", { text: "Scenario / Level" }),
+      el("th", { text: "Method" }),
+      el("th", { class: "num", text: "Coverage %" }),
+      el("th", { class: "num", text: "Flagged hrs" }),
+      el("th", { class: "num", text: "MAE Before → Selective (Δ)" }),
+      el("th", { class: "num", text: "RMSE Before → Selective (Δ)" }),
+      el("th", { class: "num", text: "Flagged MAE" }),
+      el("th", { class: "num", text: "Missed High-CO" }),
+    ])]));
+    const tbody = el("tbody");
+    rows.forEach(r => {
+      const m = METHODS.find(x => x.id === r.method) || { short: r.method, color: "#333" };
+      const scLbl = r.scenario === "observed" ? "Observed (real)" : `${DATA.titles[r.scenario] || r.scenario} · ${r.level}`;
+      tbody.appendChild(el("tr", {}, [
+        el("td", { text: scLbl }),
+        el("td", {}, [el("span", { class: "dot", style: `background:${m.color};margin-right:6px;` }), m.short]),
+        el("td", { class: "num", text: `${(r.coverage * 100).toFixed(1)}%` }),
+        el("td", { class: "num", text: `${r.n_flagged.toFixed(1)}` }),
+        el("td", { class: "num", text: `${fmt(r.mae_before)} → ${fmt(r.mae_selective)} (${r.mae_change >= 0 ? "+" : ""}${fmt(r.mae_change)})` }),
+        el("td", { class: "num", text: `${fmt(r.rmse_before)} → ${fmt(r.rmse_selective)} (${r.rmse_change >= 0 ? "+" : ""}${fmt(r.rmse_change)})` }),
+        el("td", { class: "num", text: fmt(r.mae_flagged) }),
+        el("td", { class: "num", text: `${r.high_co_missed.toFixed(1)}/${Math.round(r.high_co_total)} (${(r.high_co_missed_rate * 100).toFixed(1)}%)` }),
+      ]));
+    });
+    tbl.appendChild(tbody);
+    host.replaceChildren(tbl);
+    return;
+  }
+
+  if (state.tab === "worst") {
+    const tbl = el("table");
+    tbl.appendChild(el("thead", {}, [el("tr", {}, [
+      el("th", { text: "Method" }),
+      el("th", { text: "Timestamp" }),
+      el("th", { class: "num", text: "Missing ch" }),
+      el("th", { text: "Outage Flag" }),
+      el("th", { class: "num", text: "Actual CO" }),
+      el("th", { class: "num", text: "Prediction" }),
+      el("th", { class: "num", text: "Abs Error" }),
+    ])]));
+    const tbody = el("tbody");
+    (DATA.worst || []).forEach(r => {
+      const m = METHODS.find(x => x.id === r.method) || { short: r.method, color: "#333" };
+      tbody.appendChild(el("tr", {}, [
+        el("td", {}, [el("span", { class: "dot", style: `background:${m.color};margin-right:6px;` }), m.short]),
+        el("td", { text: r.hour }),
+        el("td", { class: "num", text: `${r.missing_channels} / 5` }),
+        el("td", {}, [el("span", { class: r.reliability_flagged ? "flag-pill" : "ok-pill", text: r.reliability_flagged ? "FLAGGED" : "OK" })]),
+        el("td", { class: "num", text: fmt(r.actual, 2) }),
+        el("td", { class: "num", text: fmt(r.prediction, 2) }),
+        el("td", { class: "num", text: fmt(r.abs_error, 3) }),
+      ]));
+    });
+    tbl.appendChild(tbody);
+    host.replaceChildren(tbl);
+    return;
+  }
+
+  // Audit tab
+  const tbl = el("table");
+  tbl.appendChild(el("thead", {}, [el("tr", {}, [
+    el("th", { text: "Split" }),
+    el("th", { text: "Date Range" }),
+    el("th", { class: "num", text: "Total Hours" }),
+    el("th", { class: "num", text: "Labeled CO Hours" }),
+    el("th", { class: "num", text: "Sensor-Gap Hours" }),
+    el("th", { class: "num", text: "Labeled Gap Hours" }),
+  ])]));
+  const tbody = el("tbody");
+  Object.entries(DATA.splits || {}).forEach(([name, s]) => {
+    tbody.appendChild(el("tr", {}, [
+      el("td", { text: name[0].toUpperCase() + name.slice(1) }),
+      el("td", { text: `${s.first} → ${s.last}` }),
+      el("td", { class: "num", text: s.hours.toLocaleString() }),
+      el("td", { class: "num", text: s.labeled.toLocaleString() }),
+      el("td", { class: "num", text: s.sensor_gap.toLocaleString() }),
+      el("td", { class: "num", text: s.labeled_gap.toLocaleString() }),
+    ]));
+  });
+  tbl.appendChild(tbody);
+  host.replaceChildren(tbl);
+}
+
+function render() {
+  renderLevelButtons();
+  renderKPIs();
+  renderReliabilityPanel();
+  renderCurveChart();
+  renderUncertaintyChart();
+  renderTrace();
+  renderDetails();
+}
+
+initControls();
+render();
+</script>
+</body>
+</html>

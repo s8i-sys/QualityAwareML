@@ -1,0 +1,32 @@
+[project]
+name = "QualityAwareML"
+version = "1.0.0"
+description = "Reproducible sensor-reliability and drift benchmarks on UCI Air Quality"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "s8i-sys" }]
+keywords = ["machine-learning", "data-quality", "sensor-drift", "missing-data", "reproducibility"]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2.1,<3",
+    "pandas>=2.2,<3",
+    "scikit-learn>=1.6,<1.9",
+    "matplotlib>=3.9,<4",
+    "threadpoolctl>=3.5,<4",
+]
+
+[project.urls]
+Repository = "https://github.com/s8i-sys/QualityAwareML"
+
+[project.scripts]
+qualityawareml = "qualityawareml.pipeline:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
